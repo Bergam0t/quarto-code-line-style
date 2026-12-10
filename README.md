@@ -43,6 +43,7 @@ The [overview deck](index.html) links into focused example decks under
 - **custom-styles** — define your own styles inline
 - **transitions** — timing, named modes, presence (enter / exit)
 - **annotations** — margin labels on a leader line
+- **follow** — drive the steps from other fragments on the slide
 - **html-format** — non-revealjs output
 
 For token / regex highlighting inside a line, use
@@ -56,6 +57,7 @@ line-oriented.
 ```
 {.r code-line-style="add:2-3, rem:5"}                # static
 {.r code-line-style="|hi:2|rem:3,add:4-7|hi:8"}      # progressive
+{.r code-line-style="|hi:2|hi:3" code-line-style-follow="li.fragment"}  # follows bullets
 ```
 
 **YAML cell option (executable cells):**
@@ -70,6 +72,43 @@ line-oriented.
 #|     - focus: 3
 #|     - warn: { line: 4, label: "this one" }
 ```
+
+## Following other fragments
+
+By default a progressive block adds its own fragments, so reveal.js plays
+all of its steps before or after the other fragments on the slide. To keep
+the code in step with something else, such as bullets in the next column,
+give `code-line-style-follow` a CSS selector. Step N is then shown when N of
+the matching fragments on the same slide are visible, and the block adds no
+fragments of its own.
+
+```` markdown
+:::: {.columns}
+::: {.column}
+```{.r code-line-style="|focus:2|focus:3" code-line-style-follow="li.fragment"}
+df |>
+  filter(cyl == 6) |>
+  group_by(gear)
+```
+:::
+::: {.column}
+::: {.incremental}
+- Keep the 6-cylinder cars
+- Group them by gear
+:::
+:::
+::::
+````
+
+- Start the spec with an empty step (`|focus:2|...`) so nothing is styled
+  before the first fragment appears.
+- Quarto drops the `.incremental` wrapper from its output, so select the
+  list items themselves (`li.fragment`). If the slide has other fragments,
+  give the ones to follow a class (`::: {.fragment .code-step}`) and select
+  that instead.
+- In the YAML cell option, use `follow: "li.fragment"`.
+- Outside revealjs the attribute is ignored and `code-line-style-static`
+  applies as usual.
 
 ## Concepts
 

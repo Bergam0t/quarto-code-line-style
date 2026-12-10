@@ -98,6 +98,14 @@ standalone page.
 ```
 :::
 
+### [follow](examples/follow.html) — in step with other fragments {.unnumbered}
+
+::: {.cs-example}
+```{=html}
+<iframe src="examples/follow.html" loading="lazy"></iframe>
+```
+:::
+
 ### [code-line-numbers](examples/code-line-numbers.html) — emulating the built-in {.unnumbered}
 
 ::: {.cs-example}
@@ -121,6 +129,7 @@ standalone page.
 ```
 {.r code-line-style="add:2-3, rem:5"}                # static
 {.r code-line-style="|hi:2|rem:3,add:4-7|hi:8"}      # progressive
+{.r code-line-style="|hi:2|hi:3" code-line-style-follow="li.fragment"}  # follows bullets
 ```
 
 ### YAML cell option (executable chunks)

@@ -1,0 +1,131 @@
+---
+title: "following other fragments"
+format:
+  revealjs:
+    width: 1280
+    height: 720
+filters:
+  - code-line-style
+pagetitle: code-line-style — follow
+echo: false
+code-line-numbers: false
+---
+
+## Steps driven by bullets
+
+`code-line-style-follow` takes a CSS selector. Step N is shown when N of the
+matching fragments on the slide are visible.
+
+````markdown
+```{.r code-line-style="|focus:2|focus:3|focus:4|focus:5" code-line-style-follow="li.fragment"}
+df |>
+  ...
+```
+
+::: {.incremental}
+- Keep the 6-cylinder cars
+- ...
+:::
+````
+
+:::: {.columns}
+
+::: {.column width="55%"}
+
+```{.r code-line-style="|focus:2|focus:3|focus:4|focus:5" code-line-style-preset="emphasis" code-line-style-follow="li.fragment"}
+df |>
+  filter(cyl == 6) |>
+  group_by(gear) |>
+  summarise(m = mean(mpg)) |>
+  arrange(desc(m))
+```
+
+:::
+
+::: {.column width="45%"}
+
+::: {.incremental}
+- Keep the 6-cylinder cars
+- Group them by gear
+- Average the mpg
+- Sort, highest first
+:::
+
+:::
+
+::::
+
+## Following prose
+
+Any fragments will do. Give them a class so other fragments on the slide
+don't move the code on.
+
+```{.r code-line-style="|focus:2|focus:4" code-line-style-preset="emphasis" code-line-style-follow=".code-step"}
+df |>
+  filter(cyl == 6) |>
+  group_by(gear) |>
+  summarise(m = mean(mpg)) |>
+  arrange(desc(m))
+```
+
+::: {.fragment .code-step}
+First we drop every car that doesn't have six cylinders.
+:::
+
+::: {.fragment .code-step}
+Then we take the mean mpg for each gear.
+:::
+
+::: {.fragment}
+This fragment has no `.code-step` class, so the code stays put.
+:::
+
+## YAML form
+
+`follow` also works as a key in the cell option.
+
+````markdown
+```{{r}}
+#| code-line-style:
+#|   preset: emphasis
+#|   follow: "li.fragment"
+#|   steps:
+#|     - {}
+#|     - focus: 2
+#|     - focus: 3
+```
+````
+
+:::: {.columns}
+
+::: {.column width="55%"}
+
+```{r}
+#| echo: true
+#| eval: false
+#| code-line-style:
+#|   preset: emphasis
+#|   follow: "li.fragment"
+#|   steps:
+#|     - {}
+#|     - focus: 2
+#|     - focus: 3
+df |>
+  filter(cyl == 6) |>
+  group_by(gear) |>
+  summarise(m = mean(mpg)) |>
+  arrange(desc(m))
+```
+
+:::
+
+::: {.column width="45%"}
+
+::: {.incremental}
+- Keep the 6-cylinder cars
+- Group them by gear
+:::
+
+:::
+
+::::
