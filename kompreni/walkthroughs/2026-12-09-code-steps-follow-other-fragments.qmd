@@ -105,23 +105,23 @@ With the running example, the slide had eight fragments: four invisible ones in 
 ## Concepts used here {#sec-concepts}
 
 ::: {.callout-tip title="Closures and arrow functions"}
-`(e) => { ... }` is an arrow function, JavaScript's lambda. A function defined inside another one keeps access to the outer function's variables for as long as it lives (a closure). `sync` uses `slide`, `selector`, `stepCount` and `applyStep` long after `followFragments` has returned (`_extensions/code-line-style/code-line-style.html:484-488`). `applyStep` is itself a closure over the block's lines, passed in as an ordinary argument. That's how follow mode reuses the existing step logic without touching it.
+`(e) => { ... }` is an arrow function, JavaScript's lambda. A function defined inside another one keeps access to the outer function's variables for as long as it lives (a closure). `sync` uses `slide`, `selector`, `stepCount` and `applyStep` long after `followFragments` has returned ([`_extensions/code-line-style/code-line-style.html:484-488`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L484-L488)). `applyStep` is itself a closure over the block's lines, passed in as an ordinary argument. That's how follow mode reuses the existing step logic without touching it.
 :::
 
 ::: {.callout-tip title="NodeList is not an array"}
-`querySelectorAll` returns a `NodeList`, which you can loop over but which has no `filter` or `map`. `Array.from(...)` copies it into a real array first (`_extensions/code-line-style/code-line-style.html:485-486`). It's also a snapshot: elements added later aren't in it, which is why `sync` queries again on every call.
+`querySelectorAll` returns a `NodeList`, which you can loop over but which has no `filter` or `map`. `Array.from(...)` copies it into a real array first ([`_extensions/code-line-style/code-line-style.html:485-486`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L485-L486)). It's also a snapshot: elements added later aren't in it, which is why `sync` queries again on every call.
 :::
 
 ::: {.callout-tip title="Destructuring, with renaming and rest"}
-`const { a, b: c, ...rest } = obj` unpacks properties into variables: `a` into `a`, `b` into a variable named `c`, and every remaining property into a new object `rest`. Both uses appear here. `process` renames `follow` to `specFollow` so that the name `follow` is free for the combined value (`_extensions/code-line-style/code-line-style.html:546-547`). `parseSpec` pulls `follow` out under a throwaway name so it doesn't end up in `rest` (`_extensions/code-line-style/code-line-style.html:175`).
+`const { a, b: c, ...rest } = obj` unpacks properties into variables: `a` into `a`, `b` into a variable named `c`, and every remaining property into a new object `rest`. Both uses appear here. `process` renames `follow` to `specFollow` so that the name `follow` is free for the combined value ([`_extensions/code-line-style/code-line-style.html:546-547`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L546-L547)). `parseSpec` pulls `follow` out under a throwaway name so it doesn't end up in `rest` ([`_extensions/code-line-style/code-line-style.html:175`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L175)).
 :::
 
 ::: {.callout-tip title="Loose equality with null"}
-JavaScript has two "nothing" values, `null` and `undefined`. A property missing from a parsed JSON object reads as `undefined`. `x != null` (loose, two characters) is false for both and true for everything else, including `0` and `""`. It's the one place where loose equality is idiomatic. The strict form `!==` would let `undefined` through (`_extensions/code-line-style/code-line-style.html:170`).
+JavaScript has two "nothing" values, `null` and `undefined`. A property missing from a parsed JSON object reads as `undefined`. `x != null` (loose, two characters) is false for both and true for everything else, including `0` and `""`. It's the one place where loose equality is idiomatic. The strict form `!==` would let `undefined` through ([`_extensions/code-line-style/code-line-style.html:170`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L170)).
 :::
 
 ::: {.callout-tip title="reveal.js fragments and events"}
-An element with class `fragment` starts hidden. Each press of → shows the next one and adds the class `visible` to it. reveal.js announces changes on its event bus, subscribed to with `Reveal.on(name, handler)`. `fragmentshown` and `fragmenthidden` carry the fragment in `e.fragment`. `slidechanged` fires on moving to another slide, and `Reveal.getCurrentSlide()` returns that slide's `<section>` element (`_extensions/code-line-style/code-line-style.html:490-499`).
+An element with class `fragment` starts hidden. Each press of → shows the next one and adds the class `visible` to it. reveal.js announces changes on its event bus, subscribed to with `Reveal.on(name, handler)`. `fragmentshown` and `fragmenthidden` carry the fragment in `e.fragment`. `slidechanged` fires on moving to another slide, and `Reveal.getCurrentSlide()` returns that slide's `<section>` element ([`_extensions/code-line-style/code-line-style.html:490-499`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L490-L499)).
 :::
 
 ## Code tour {#sec-tour}
@@ -542,13 +542,13 @@ Several follow blocks can share a slide, each with its own selector, because eac
   - a separate script that gives the extension's hidden fragments `data-fragment-index` values matching the bullets;
   - dropping the bullets and using the extension's margin labels instead.
 
-  The attribute was chosen. The separate script would depend on the order in which scripts run after reveal.js is ready *(inferred)*. Labels show only one note at a time, so the list never builds up *(code: every step clears the labels, `_extensions/code-line-style/code-line-style.html:375`)*.
-- **Count visible fragments instead of tracking events.** reveal.js can show or hide several fragments in one event. On a jump, or on returning to a slide, `e.fragment` is only the first of them *(inferred)*. Counting makes the result depend only on the current state, so it can't drift *(code: `_extensions/code-line-style/code-line-style.html:468-471`)*.
-- **No fragments of the block's own in follow mode** (`_extensions/code-line-style/code-line-style.html:444`). Otherwise each code step would also cost a key press with nothing new on screen *(inferred)*.
+  The attribute was chosen. The separate script would depend on the order in which scripts run after reveal.js is ready *(inferred)*. Labels show only one note at a time, so the list never builds up *(code: every step clears the labels, [`_extensions/code-line-style/code-line-style.html:375`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L375))*.
+- **Count visible fragments instead of tracking events.** reveal.js can show or hide several fragments in one event. On a jump, or on returning to a slide, `e.fragment` is only the first of them *(inferred)*. Counting makes the result depend only on the current state, so it can't drift *(code: [`_extensions/code-line-style/code-line-style.html:468-471`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L468-L471))*.
+- **No fragments of the block's own in follow mode** ([`_extensions/code-line-style/code-line-style.html:444`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L444)). Otherwise each code step would also cost a key press with nothing new on screen *(inferred)*.
 - **A CSS selector, scoped to the slide.** A selector lets authors follow anything: list items, classed prose, images. Scoping to the slide's `<section>` means a generic selector such as `li.fragment` can't pick up fragments on other slides *(code)*.
-- **Clamp rather than error when fragments outnumber steps** (`_extensions/code-line-style/code-line-style.html:487`). The code stays on its last step, which suits a slide that adds a closing remark after the list *(inferred)*.
+- **Clamp rather than error when fragments outnumber steps** ([`_extensions/code-line-style/code-line-style.html:487`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L487)). The code stays on its last step, which suits a slide that adds a closing remark after the list *(inferred)*.
 - **The spec's `follow` key beats the attribute**, as `preset` does (@sec-tour-process) *(code)*.
-- **Ignored outside revealjs.** HTML output has no fragments to follow, so the existing static fallback (`code-line-style-static`) applies unchanged *(code: `_extensions/code-line-style/code-line-style.html:560-569`)*.
+- **Ignored outside revealjs.** HTML output has no fragments to follow, so the existing static fallback (`code-line-style-static`) applies unchanged *(code: [`_extensions/code-line-style/code-line-style.html:560-569`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/_extensions/code-line-style/code-line-style.html#L560-L569))*.
 
 ## Verification {#sec-verification}
 
@@ -570,7 +570,7 @@ Not tested: HTML (non-revealjs) output with `follow` set, PDF export (print view
 - **`visible` is reveal.js's meaning of "shown".** A fragment with a style that hides it (such as `fade-out`) still gets `visible` when its turn comes, so it counts *(inferred)*.
 - **Print view**: reveal.js shows every fragment when printing. A follow block is then probably on its last step, like a block with its own fragments *(inferred; not tested)*.
 - **Version**: `_extension.yml` still says `0.1.0`. Decks that pin the fork can't yet tell this version from the original.
-- **A small inconsistency in the example deck**: the markdown shown on the first slide (`examples/follow.qmd:20`) omits `code-line-style-preset="emphasis"`, which the live block below it uses (`examples/follow.qmd:35`). The result looks the same, because `focus` comes from the default presets too.
+- **A small inconsistency in the example deck**: the markdown shown on the first slide ([`examples/follow.qmd:20`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/examples/follow.qmd#L20)) omits `code-line-style-preset="emphasis"`, which the live block below it uses ([`examples/follow.qmd:35`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/examples/follow.qmd#L35)). The result looks the same, because `focus` comes from the default presets too.
 
 ## Check your understanding {#sec-quiz}
 
@@ -610,6 +610,6 @@ No line is ever highlighted. Quarto drops the `.incremental` wrapper, so the sel
 ## Scope and provenance {#sec-scope}
 
 - **Range**: uncommitted changes on `main` on top of `e794588`, made in one session. Snapshot: tree `99b75bc`, head `e794588`. No commits, and no pull request.
-- **Not toured**: `README.md` and `index.qmd` (documentation, summarised at the end of @sec-tour); `examples/follow.qmd:1-30` and `examples/follow.qmd:57-131` (the deck's front matter, the markdown shown on the first slide, and the prose and YAML slides, described in @sec-verification).
+- **Not toured**: `README.md` and `index.qmd` (documentation, summarised at the end of @sec-tour); [`examples/follow.qmd:1-30`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/examples/follow.qmd#L1-L30) and [`examples/follow.qmd:57-131`](https://github.com/Bergam0t/quarto-code-line-style/blob/1d5c74c9fda1c50452dd7cecc6c7330e25918969/examples/follow.qmd#L57-L131) (the deck's front matter, the markdown shown on the first slide, and the prose and YAML slides, described in @sec-verification).
 - **Not from this session**: nothing. All changes in the working tree were made in this session.
 - The same behaviour was first written as an unreleased local patch in another project's vendored copy of the extension, then rewritten here. The version here adds the YAML `follow` key and the error reporting.
