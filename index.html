@@ -75,7 +75,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="index_files/libs/bootstrap/bootstrap.min.js"></script>
 <link href="index_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="index_files/libs/bootstrap/bootstrap-c6737d510d77247b53b2b9b0b3959cbf.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
-<link href="index_files/libs/quarto-contrib/code-line-style-0.1.0/code-line-style.css" rel="stylesheet">
+<link href="index_files/libs/quarto-contrib/code-line-style-0.2.0/code-line-style.css" rel="stylesheet">
 
 
 </head>
@@ -1093,6 +1093,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       applyEntries(lines, step.entries, resolve);
     };
 
+    // Fork addition: fragment-toggle support. While a reader has switched
+    // steps off (`fragments: false`), reveal.js marks every fragment visible
+    // but fires no fragment events, so the step is worked out from the DOM and
+    // the block shows every step merged (or the last step, if the block sets
+    // `code-line-style-static="last"`).
+    const stepsOff = () => !!window.Reveal && window.Reveal.getConfig().fragments === false;
+    const explicitStatic = readAttr(preEl, "code-line-style-static"); // null unless set
+    const applyFinished = () => {
+      if (explicitStatic === "last") return applyStep(steps.length - 1);
+      clearAll(lines, totalTouched, container);
+      applyEntries(lines, steps.flatMap((s) => s.entries), resolve);
+    };
+    const show = (n) => (stepsOff() ? applyFinished() : applyStep(n));
+
     applyStep(0);
 
     // Follow mode: let other fragments on the slide drive the steps instead
@@ -1100,7 +1114,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     // e.g. bullets in another column.
     const slide = follow ? preEl.closest("section") : null;
     if (slide) {
-      followFragments(slide, follow, steps.length, applyStep);
+      followFragments(slide, follow, steps.length, show);
       return;
     }
     if (follow) reportError("code-line-style-follow needs the block to be on a revealjs slide");
@@ -1114,14 +1128,21 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     }
 
     if (window.Reveal) {
+      // Count the visible step markers rather than reading the event's own
+      // fragment: reveal can show or hide several in one event, and
+      // fragment-toggle changes them without any event at all.
+      const section = preEl.closest("section");
+      const refresh = () => show(preEl.querySelectorAll(".cs-step.visible").length);
       const handler = (e) => {
-        if (!preEl.contains(e.fragment)) return;
-        const idx = parseInt(e.fragment.getAttribute("data-cs-step") || "0", 10);
-        if (e.type === "fragmentshown") applyStep(idx);
-        if (e.type === "fragmenthidden") applyStep(idx - 1);
+        if ((e.fragments || [e.fragment]).some((f) => f && preEl.contains(f))) refresh();
       };
       window.Reveal.on("fragmentshown", handler);
       window.Reveal.on("fragmenthidden", handler);
+      window.Reveal.on("fragmentstoggled", refresh);
+      window.Reveal.on("slidechanged", () => {
+        if (window.Reveal.getCurrentSlide() === section) refresh();
+      });
+      refresh();
     }
   }
 
@@ -1129,7 +1150,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   // visible. Counting visible fragments, rather than reading the event's own
   // fragment, keeps the step right when reveal shows or hides several at
   // once (jumping to a slide, or coming back to it with everything shown).
-  function followFragments(slide, selector, stepCount, applyStep) {
+  function followFragments(slide, selector, stepCount, show) {
     let targets;
     try {
       targets = slide.querySelectorAll(selector);
@@ -1144,15 +1165,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     const sync = () => {
       const n = Array.from(slide.querySelectorAll(selector))
         .filter((el) => el.classList.contains("visible")).length;
-      applyStep(Math.min(n, stepCount - 1));
+      show(Math.min(n, stepCount - 1));
     };
 
     if (window.Reveal) {
       const onFragment = (e) => {
-        if (e.fragment && slide.contains(e.fragment)) sync();
+        if ((e.fragments || [e.fragment]).some((f) => f && slide.contains(f))) sync();
       };
       window.Reveal.on("fragmentshown", onFragment);
       window.Reveal.on("fragmenthidden", onFragment);
+      // Fork addition: fragment-toggle support (see applyProgressive).
+      window.Reveal.on("fragmentstoggled", sync);
       window.Reveal.on("slidechanged", () => {
         if (window.Reveal.getCurrentSlide() === slide) sync();
       });
