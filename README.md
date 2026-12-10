@@ -110,6 +110,23 @@ df |>
 - Outside revealjs the attribute is ignored and `code-line-style-static`
   applies as usual.
 
+## Works with fragment-toggle
+
+[fragment-toggle](https://github.com/bergam0t/quarto-fragment-toggle) lets a
+reader switch a deck's steps (fragments) off, so every slide shows complete.
+While steps are off, a multi-step block shows **every step merged**, the same
+as `code-line-style-static="merged"`. This includes blocks that use
+`code-line-style-follow`. To show the last step instead, set
+`code-line-style-static="last"` on the block.
+
+When steps are switched back on, the current slide stays complete, so its
+blocks show their last step, and other slides step from the start again.
+Reveal's own `?fragments=false` URL parameter gives the same merged view
+without fragment-toggle installed.
+
+As in static `merged` mode, merging steps that use presence styles (enter or
+exit) applies them all at once, so exited lines stay hidden.
+
 ## Concepts
 
 - **Style** — name → CSS class (preset) or inline primitives (`bg`, `fg`,

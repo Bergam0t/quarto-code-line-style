@@ -20,6 +20,8 @@ attributes:
     description: |
       How to render multi-step specs in static (non-RevealJS) output.
       `last` (default) shows only the final step; `merged` overlays every step.
+      In RevealJS it also applies while steps (fragments) are switched off,
+      e.g. by fragment-toggle; there an unset value means `merged`.
     target: code-block
     values: [last, merged]
     example: 'code-line-style-static="merged"'
