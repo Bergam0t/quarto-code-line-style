@@ -119,13 +119,15 @@ as `code-line-style-static="merged"`. This includes blocks that use
 `code-line-style-follow`. To show the last step instead, set
 `code-line-style-static="last"` on the block.
 
+Blocks that use presence styles (enter or exit, such as `add` and `rem`) show
+their **last step** instead, because those styles describe changes over time:
+merging them would hide lines that the slide ends up showing. To merge them
+anyway, set `code-line-style-static="merged"`.
+
 When steps are switched back on, the current slide stays complete, so its
 blocks show their last step, and other slides step from the start again.
-Reveal's own `?fragments=false` URL parameter gives the same merged view
-without fragment-toggle installed.
-
-As in static `merged` mode, merging steps that use presence styles (enter or
-exit) applies them all at once, so exited lines stay hidden.
+Reveal's own `?fragments=false` URL parameter gives the same view without
+fragment-toggle installed.
 
 ## Concepts
 

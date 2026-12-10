@@ -1189,12 +1189,15 @@
         // Fork addition: fragment-toggle support. While a reader has switched
         // steps off (`fragments: false`), reveal.js marks every fragment visible
         // but fires no fragment events, so the step is worked out from the DOM and
-        // the block shows every step merged (or the last step, if the block sets
-        // `code-line-style-static="last"`).
+        // the block shows every step merged. It shows the last step instead if the
+        // block sets `code-line-style-static="last"`, or if it uses presence styles
+        // (enter / exit) and doesn't set `"merged"`: those describe changes over
+        // time, and merging them hides lines the slide ends up showing.
         const stepsOff = () => !!window.Reveal && window.Reveal.getConfig().fragments === false;
         const explicitStatic = readAttr(preEl, "code-line-style-static"); // null unless set
+        const showLast = explicitStatic === "last" || (presenceLines.size > 0 && explicitStatic !== "merged");
         const applyFinished = () => {
-          if (explicitStatic === "last") return applyStep(steps.length - 1);
+          if (showLast) return applyStep(steps.length - 1);
           clearAll(lines, totalTouched, container);
           applyEntries(lines, steps.flatMap((s) => s.entries), resolve);
         };
