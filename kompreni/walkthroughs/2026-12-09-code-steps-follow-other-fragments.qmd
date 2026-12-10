@@ -1,0 +1,615 @@
+---
+title: "Code steps that follow other fragments on the slide"
+date: 2026-12-09
+format:
+  html:
+    embed-resources: true
+    toc: true
+    grid:
+      sidebar-width: 0px
+      body-width: 1050px
+    code-annotations: below
+    theme:
+      light: flatly
+      dark: darkly
+    respect-user-color-scheme: true
+    include-in-header:
+      text: |
+        <style>
+        body { --mermaid-fg-color--lightest: rgba(128,128,128,.08); --mermaid-fg-color--lighter: #adb5bd; }
+        body.quarto-dark { --mermaid-label-fg-color: #fff; --mermaid-edge-color: #adb5bd; }
+        body.quarto-dark :is(.edgeLabel, .edgeLabel p, .labelBkg) { background-color: var(--mermaid-label-bg-color) !important; }
+        .code-annotation-container-grid dd code:not(.sourceCode) { background-color: rgba(236,240,241,.65); }
+        body.quarto-dark .code-annotation-container-grid dd code:not(.sourceCode) { background-color: rgba(67,67,67,.65); }
+        </style>
+        <style>
+        div.sourceCode code > span:is(.kompreni-added, .kompreni-removed, .kompreni-changed) { display: inline-block; min-width: 100%; }
+        div.sourceCode code > span.kompreni-added { background: rgba(46,160,67,.18); }
+        div.sourceCode code > span.kompreni-removed { background: rgba(248,81,73,.18); }
+        div.sourceCode code > span.kompreni-changed { background: rgba(214,162,28,.24); }
+        div.sourceCode code > span:is(.kompreni-added, .kompreni-removed, .kompreni-changed)::after { position: absolute; left: 3em; top: 0; width: 1em; text-align: center; font-weight: bold; }
+        div.sourceCode code > span.kompreni-added::after { content: "+"; color: #2ea043; }
+        div.sourceCode code > span.kompreni-removed::after { content: "−"; color: #e5534b; }
+        div.sourceCode code > span.kompreni-changed::after { content: "~"; color: #c69026; }
+        </style>
+        <script>
+        document.addEventListener("DOMContentLoaded", () => {
+          for (const div of document.querySelectorAll("div.sourceCode:is([data-added], [data-removed], [data-changed])")) {
+            const kinds = {};
+            for (const kind of ["added", "removed", "changed"]) {
+              for (const part of (div.dataset[kind] || "").split(",").filter(p => p.trim())) {
+                const [a, b] = part.split("-").map(Number);
+                for (let n = a; n <= (b || a); n++) kinds[n] = kind;
+              }
+            }
+            for (const span of div.querySelectorAll("code > span[id]")) {
+              const kind = kinds[Number(span.id.split("-").pop())];
+              if (kind) span.classList.add("kompreni-" + kind);
+            }
+          }
+        });
+        </script>
+kompreni:
+  schema: 1
+  kind: walkthrough
+  summary: "A progressive code-line-style block can now take its steps from other fragments on the same revealjs slide (code-line-style-follow, or follow: in the YAML form), so highlighted lines stay in sync with bullets or prose instead of playing before or after them."
+  source: session
+  base: e794588abf33b2ba5a7744cb131b3b761093a9f8
+  tip: 1d5c74c9fda1c50452dd7cecc6c7330e25918969
+  dirty: false
+  branch: main
+  commits: [1d5c74c9fda1c50452dd7cecc6c7330e25918969]
+  files: [_extensions/code-line-style/code-line-style.html, _extensions/code-line-style/_schema.yml, examples/follow.qmd, README.md, index.qmd]
+  blobs: {_extensions/code-line-style/code-line-style.html: b937dc82beaa4962f013aabca87fbb4d4321a8ca, _extensions/code-line-style/_schema.yml: a1000e8df92be544c21ad1233b03f4308b63946e, examples/follow.qmd: ff1e34f8d08c2cbe605cef6259bee786301b7474, README.md: abd012e1267dbad4221bae11ed59488425f24af3, index.qmd: b16b246cece85bc23b28df79cc0c56502eecacd6}
+  level: new-to-language
+  depth: deep
+  code: all
+  tests: "No automated tests in the repo. examples/follow.qmd and examples/annotations.qmd rendered and stepped through in headless Chrome: all steps as expected."
+  lessons:
+    - {kind: gotcha, topic: "Quarto 1.11 revealjs incremental lists", summary: "Quarto drops the .incremental div wrapper from revealjs output and puts class fragment on each li, so a selector like .incremental .fragment matches nothing."}
+    - {kind: gotcha, topic: "reveal.js fragment order", summary: "Fragments without data-fragment-index play in DOM order after the indexed ones, so fragments a script injects into one column can't interleave with fragments in another without explicit indices."}
+    - {kind: gotcha, topic: "git symlinks on Windows", summary: "Without core.symlinks, Git for Windows checks a symlink out as a small text file holding the target path, so tools that follow it (here Quarto looking for examples/_extensions) fail."}
+    - {kind: pattern, topic: "event-driven UI state", summary: "Recompute state from what the DOM shows now (count visible fragments) instead of applying per-event deltas, so batched or skipped events can't leave it out of step."}
+    - {kind: technique, topic: "testing reveal.js decks headlessly", summary: "Drive headless Chrome over the DevTools protocol with Node's built-in fetch and WebSocket to call Reveal.nextFragment() and read classes, with no Puppeteer install."}
+  snapshot: {tree: 99b75bcfd80f4f8185977dfd8fd225352c413be3, head: e794588abf33b2ba5a7744cb131b3b761093a9f8}
+---
+
+## Overview {#sec-overview}
+
+code-line-style styles lines of a code block and, in revealjs, can step through several styles one fragment at a time. Until now those steps were driven only by hidden fragments the block adds to itself. This change adds a **follow mode**: given a CSS selector, the block shows step N when N of the matching fragments on its slide are visible. The highlighted code then moves in step with bullets, prose or anything else that is a fragment, instead of playing all its steps before or after them.
+
+::: {.callout-note title="At a glance"}
+- **Scope**: uncommitted changes in one session, on top of `e794588` on `main`.
+- **Main files**: `_extensions/code-line-style/code-line-style.html` (the JavaScript), `_extensions/code-line-style/_schema.yml`, and a new example deck, `examples/follow.qmd`. The README and the overview page (`index.qmd`) document it.
+- **Commits**: none yet.
+- **Level**: new to JavaScript (an experienced programmer), so JavaScript idioms and reveal.js behaviour are explained as they come up.
+- **After reading**, you should be able to use `code-line-style-follow`, trace how a key press in the presenter's browser becomes a highlighted line, and know where to look if the code and the bullets drift apart.
+:::
+
+## The problem {#sec-problem}
+
+A common teaching slide puts code in one column and a list in the other, and reveals the list one item at a time. Each item should highlight the lines it describes. *(stated)* The need came from a teaching deck with exactly that layout: a class's parameters on the left and one bullet per parameter on the right.
+
+reveal.js plays fragments in a fixed order. Fragments with a `data-fragment-index` attribute go first, grouped by index. Fragments without one follow, in the order they appear in the page *(inferred: reveal.js's documented fragment ordering, not checked against its source here)*. code-line-style's step fragments have no index, and the code column comes first in the page, so every code step played before the first bullet appeared *(inferred from that rule and the old code in @sec-before)*.
+
+Quarto's own `code-line-numbers="|2|3"` stepping has the same limit. Its plugin can number its steps from a `data-fragment-index` on the `<code>` element, but Quarto only moves `code-line-numbers` onto that element. An index written on the code block stays on the surrounding `<div>`, where the plugin never reads it *(observed: Quarto 1.11's `line-highlight.js`)*. So neither tool could interleave code steps with other fragments.
+
+## Before {#sec-before}
+
+The running example is the first slide of the new example deck (@sec-tour-markup): a five-line R pipeline on the left with the spec `|focus:2|focus:3|focus:4|focus:5`, and four bullets on the right, one per pipeline step.
+
+At `e794588`, `applyProgressive` styled step 0 straight away (`_extensions/code-line-style/code-line-style.html:435@e794588`). It then appended one hidden `<span class="fragment cs-step">` per further step to the block's `<pre>`, each carrying its step number in `data-cs-step` (`_extensions/code-line-style/code-line-style.html:437-443@e794588`). A handler on reveal.js's `fragmentshown` and `fragmenthidden` events read that number back and applied the step (`_extensions/code-line-style/code-line-style.html:445-454@e794588`).
+
+With the running example, the slide had eight fragments: four invisible ones in the code column, then four bullets. The first four presses of → walked the focus from line 2 to line 5 with no bullet showing. The next four revealed the bullets while the code stayed on line 5 *(inferred)*.
+
+## Concepts used here {#sec-concepts}
+
+::: {.callout-tip title="Closures and arrow functions"}
+`(e) => { ... }` is an arrow function, JavaScript's lambda. A function defined inside another one keeps access to the outer function's variables for as long as it lives (a closure). `sync` uses `slide`, `selector`, `stepCount` and `applyStep` long after `followFragments` has returned (`_extensions/code-line-style/code-line-style.html:484-488`). `applyStep` is itself a closure over the block's lines, passed in as an ordinary argument. That's how follow mode reuses the existing step logic without touching it.
+:::
+
+::: {.callout-tip title="NodeList is not an array"}
+`querySelectorAll` returns a `NodeList`, which you can loop over but which has no `filter` or `map`. `Array.from(...)` copies it into a real array first (`_extensions/code-line-style/code-line-style.html:485-486`). It's also a snapshot: elements added later aren't in it, which is why `sync` queries again on every call.
+:::
+
+::: {.callout-tip title="Destructuring, with renaming and rest"}
+`const { a, b: c, ...rest } = obj` unpacks properties into variables: `a` into `a`, `b` into a variable named `c`, and every remaining property into a new object `rest`. Both uses appear here. `process` renames `follow` to `specFollow` so that the name `follow` is free for the combined value (`_extensions/code-line-style/code-line-style.html:546-547`). `parseSpec` pulls `follow` out under a throwaway name so it doesn't end up in `rest` (`_extensions/code-line-style/code-line-style.html:175`).
+:::
+
+::: {.callout-tip title="Loose equality with null"}
+JavaScript has two "nothing" values, `null` and `undefined`. A property missing from a parsed JSON object reads as `undefined`. `x != null` (loose, two characters) is false for both and true for everything else, including `0` and `""`. It's the one place where loose equality is idiomatic. The strict form `!==` would let `undefined` through (`_extensions/code-line-style/code-line-style.html:170`).
+:::
+
+::: {.callout-tip title="reveal.js fragments and events"}
+An element with class `fragment` starts hidden. Each press of → shows the next one and adds the class `visible` to it. reveal.js announces changes on its event bus, subscribed to with `Reveal.on(name, handler)`. `fragmentshown` and `fragmenthidden` carry the fragment in `e.fragment`. `slidechanged` fires on moving to another slide, and `Reveal.getCurrentSlide()` returns that slide's `<section>` element (`_extensions/code-line-style/code-line-style.html:490-499`).
+:::
+
+## Code tour {#sec-tour}
+
+Blocks from files that already existed have a **Before** tab with the matching code at `e794588` and an **After** tab with the current code. The lines the change touched are tinted: yellow for changed, green for added, red for removed. The stops follow the path from what an author writes to what happens on a key press.
+
+### What an author writes {#sec-tour-markup}
+
+The running example, as it appears in the new example deck. Everything else in this tour serves this markup.
+
+````{.markdown .numberLines startFrom="31" filename="examples/follow.qmd:31-56"}
+:::: {.columns}
+
+::: {.column width="55%"}
+
+```{.r code-line-style="|focus:2|focus:3|focus:4|focus:5" code-line-style-preset="emphasis" code-line-style-follow="li.fragment"}  <!-- <1> -->
+df |>
+  filter(cyl == 6) |>
+  group_by(gear) |>
+  summarise(m = mean(mpg)) |>
+  arrange(desc(m))
+```
+
+:::
+
+::: {.column width="45%"}
+
+::: {.incremental}  <!-- <2> -->
+- Keep the 6-cylinder cars
+- Group them by gear
+- Average the mpg
+- Sort, highest first
+:::
+
+:::
+
+::::
+````
+1. The spec has five steps. The first, before the leading `|`, is empty, so nothing is styled until a bullet appears. Then each bullet's line gets `focus`. `code-line-style-follow="li.fragment"` names the fragments to follow. Pandoc emits it as `data-code-line-style-follow` on the block's wrapper, and the extension accepts either spelling.
+2. Quarto 1.11 turns this into a plain `<ul>` whose `<li>` elements each have class `fragment`. The `.incremental` wrapper doesn't survive *(observed in the rendered HTML)*, which is why the selector is `li.fragment` and not `.incremental .fragment`.
+
+The deck's other two slides follow classed prose (`::: {.fragment .code-step}`, alongside a fragment the code should ignore) and show the YAML form. They're described in @sec-verification.
+
+### The schema {#sec-tour-schema}
+
+`_schema.yml` describes the extension's attributes and options for editor tooling (Quarto Wizard), so the new setting autocompletes and documents itself in both forms.
+
+::: {.panel-tabset}
+#### Before
+```{.yaml .numberLines startFrom="19" filename="_extensions/code-line-style/_schema.yml:19-25@e794588"}
+  - name: code-line-style-static  # <1>
+    description: |
+      How to render multi-step specs in static (non-RevealJS) output.
+      `last` (default) shows only the final step; `merged` overlays every step.
+    target: code-block
+    values: [last, merged]
+    example: 'code-line-style-static="merged"'
+```
+1. The last code-block attribute before this change. The new one is added after it.
+
+#### After
+```{.yaml .numberLines startFrom="19" added="26-34" filename="_extensions/code-line-style/_schema.yml:19-34"}
+  - name: code-line-style-static
+    description: |
+      How to render multi-step specs in static (non-RevealJS) output.
+      `last` (default) shows only the final step; `merged` overlays every step.
+    target: code-block
+    values: [last, merged]
+    example: 'code-line-style-static="merged"'
+  - name: code-line-style-follow  # <1>
+    description: |  # <2>
+      CSS selector for other fragments on the same revealjs slide that should  # <2>
+      drive the steps. Step N is shown when N of the matching fragments are  # <2>
+      visible, so the code stays in sync with e.g. bullets in another column.  # <2>
+      The block adds no fragments of its own. Start the spec with an empty  # <2>
+      step (`|focus:3|...`) so nothing is styled before the first fragment.  # <2>
+    target: code-block  # <1>
+    example: 'code-line-style-follow="li.fragment"'  # <1>
+```
+1. The new attribute, applying to code blocks like its neighbours. The example uses `li.fragment`, the selector that works for Quarto's incremental lists (@sec-tour-markup).
+2. The description states the counting rule and the empty-first-step convention, because an author who misses either sees code that is one step ahead of the bullets.
+:::
+
+::: {.panel-tabset}
+#### Before
+```{.yaml .numberLines startFrom="40" filename="_extensions/code-line-style/_schema.yml:40-47@e794588"}
+        styles:
+          type: object
+          description: |
+            Inline style definitions keyed by name. Each value is an object
+            of primitives (`bg`, `fg`, `gutter`, `opacity`, `weight`,
+            `marker`, `duration`, `easing`).
+        transition:  # <1>
+          type: object
+```
+1. The YAML cell option's properties went straight from `styles` to `transition`.
+
+#### After
+```{.yaml .numberLines startFrom="49" added="55-59" filename="_extensions/code-line-style/_schema.yml:49-61"}
+        styles:
+          type: object
+          description: |
+            Inline style definitions keyed by name. Each value is an object
+            of primitives (`bg`, `fg`, `gutter`, `opacity`, `weight`,
+            `marker`, `duration`, `easing`).
+        follow:  # <1>
+          type: string  # <1>
+          description: |  # <1>
+            CSS selector for other fragments on the slide that drive the  # <1>
+            steps. Same as the `code-line-style-follow` attribute.  # <1>
+        transition:
+          type: object
+```
+1. The same setting as a key of the YAML cell option (`#| code-line-style:` with `follow:`), for executable cells, where the spec is written as YAML instead of an attribute.
+:::
+
+### Finding the selector {#sec-tour-process}
+
+When reveal.js is ready, `process` visits every code block on the page. It's where the two ways of giving the selector are merged into one value.
+
+::: {.panel-tabset}
+#### Before
+```{.javascript .numberLines startFrom="493" changed="500,512" filename="_extensions/code-line-style/code-line-style.html:493-513@e794588"}
+  function process() {
+    const blocks = document.querySelectorAll("pre > code, div.sourceCode pre > code");
+    blocks.forEach((codeEl) => {
+      const preEl = codeEl.parentElement;
+      currentBlock = preEl.closest("div.sourceCode") || preEl;
+      const spec = getSpec(preEl);
+      if (!spec) { currentBlock = null; return; }
+      const { steps, inlineStyles, presets, transition } = parseSpec(spec);  // <1>
+      if (steps.length === 0) { currentBlock = null; return; }
+      const presetNames = presets || getPresets(preEl);
+      const resolve = makeResolver(presetNames, inlineStyles);
+      if (transition) {
+        const codeEl2 = codeEl;
+        for (const line of getLineEls(codeEl2)) applyTransition(line, transition);
+      }
+
+      if (steps.length === 1) {
+        applyStatic(codeEl, steps[0], resolve);
+      } else if (window.Reveal) {
+        applyProgressive(preEl, codeEl, steps, resolve);  // <2>
+      } else {
+```
+1. The parsed spec had no notion of following anything.
+2. Every progressive block got the self-driven behaviour.
+
+#### After
+```{.javascript .numberLines startFrom="539" changed="546,559" added="547" filename="_extensions/code-line-style/code-line-style.html:539-560"}
+  function process() {
+    const blocks = document.querySelectorAll("pre > code, div.sourceCode pre > code");
+    blocks.forEach((codeEl) => {
+      const preEl = codeEl.parentElement;
+      currentBlock = preEl.closest("div.sourceCode") || preEl;
+      const spec = getSpec(preEl);
+      if (!spec) { currentBlock = null; return; }
+      const { steps, inlineStyles, presets, transition, follow: specFollow } = parseSpec(spec);  // <1>
+      const follow = specFollow || readAttr(preEl, "code-line-style-follow");  // <2>
+      if (steps.length === 0) { currentBlock = null; return; }
+      const presetNames = presets || getPresets(preEl);  // <3>
+      const resolve = makeResolver(presetNames, inlineStyles);
+      if (transition) {
+        const codeEl2 = codeEl;
+        for (const line of getLineEls(codeEl2)) applyTransition(line, transition);
+      }
+
+      if (steps.length === 1) {  // <4>
+        applyStatic(codeEl, steps[0], resolve);
+      } else if (window.Reveal) {
+        applyProgressive(preEl, codeEl, steps, resolve, follow);  // <5>
+      } else {
+```
+1. Destructuring with a rename: the spec's `follow` lands in `specFollow`. In the running example the spec is the compact string form, so `specFollow` is `null`.
+2. `||` returns its first truthy operand, so a `follow` key in a YAML spec wins and the attribute is the fallback. `readAttr` checks both `code-line-style-follow` and the `data-` spelling Pandoc produces. For the running example, `follow` is now `"li.fragment"`.
+3. Unchanged, but the same precedence: settings inside the spec beat the separate attribute *(code)*. Follow mode copies that rule rather than inventing a new one.
+4. A single-step spec is static and never reaches follow mode. Outside revealjs the `else` branch below applies the static fallback, so `follow` is ignored there.
+5. The selector is handed on. The running example has five steps and reveal.js is present, so this branch runs.
+:::
+
+### Parsing `follow` from the YAML form {#sec-tour-parse}
+
+A YAML cell option reaches the browser as JSON in the `code-line-style` attribute *(observed: knitr rendered the example's third slide as `code-line-style="{"preset":"emphasis","follow":"li.fragment",...}"`)*. `parseSpec` turns that into the object `process` destructures.
+
+::: {.panel-tabset}
+#### Before
+```{.javascript .numberLines startFrom="153" changed="153,155,172,174-175" filename="_extensions/code-line-style/code-line-style.html:153-182@e794588"}
+  // parseSpec → { steps, inlineStyles, presets, transition }
+  function parseSpec(spec) {
+    const empty = { steps: [], inlineStyles: {}, presets: null, transition: null };
+    if (!spec) return empty;
+    const trimmed = spec.trim();
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return { ...empty, steps: parsed.map(parseYamlStep), transition: null };
+        }
+        const inlineStyles = parsed.styles || {};
+        const presetRaw = parsed.preset;
+        const presets = presetRaw == null ? null
+          : Array.isArray(presetRaw) ? presetRaw
+          : [presetRaw];
+        const transition = parsed.transition || null;
+        const stepsRaw = parsed.steps || parsed.items;
+        if (Array.isArray(stepsRaw)) {
+          return { steps: stepsRaw.map(parseYamlStep), inlineStyles, presets, transition };
+        }
+        const { styles, preset, transition: _t, ...rest } = parsed;  // <1>
+        return { steps: [parseYamlStep(rest)], inlineStyles, presets, transition };
+      } catch (e) {
+        reportError("invalid JSON spec: " + e.message);
+        return empty;
+      }
+    }
+    return { ...empty, steps: trimmed.split("|").map(parseStringStep) };
+  }
+```
+1. In the single-step object form, every key that isn't a setting is read as a style name. A `follow` key here would have been taken for a style called "follow" and reported as unknown.
+
+#### After
+```{.javascript .numberLines startFrom="153" changed="153,155,173,175-176" added="170" filename="_extensions/code-line-style/code-line-style.html:153-183"}
+  // parseSpec → { steps, inlineStyles, presets, transition, follow }  // <1>
+  function parseSpec(spec) {
+    const empty = { steps: [], inlineStyles: {}, presets: null, transition: null, follow: null };  // <1>
+    if (!spec) return empty;
+    const trimmed = spec.trim();
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return { ...empty, steps: parsed.map(parseYamlStep), transition: null };  // <2>
+        }
+        const inlineStyles = parsed.styles || {};
+        const presetRaw = parsed.preset;
+        const presets = presetRaw == null ? null
+          : Array.isArray(presetRaw) ? presetRaw
+          : [presetRaw];
+        const transition = parsed.transition || null;
+        const follow = parsed.follow != null ? String(parsed.follow) : null;  // <3>
+        const stepsRaw = parsed.steps || parsed.items;
+        if (Array.isArray(stepsRaw)) {
+          return { steps: stepsRaw.map(parseYamlStep), inlineStyles, presets, transition, follow };  // <4>
+        }
+        const { styles, preset, transition: _t, follow: _f, ...rest } = parsed;  // <5>
+        return { steps: [parseYamlStep(rest)], inlineStyles, presets, transition, follow };  // <4>
+      } catch (e) {
+        reportError("invalid JSON spec: " + e.message);
+        return empty;
+      }
+    }
+    return { ...empty, steps: trimmed.split("|").map(parseStringStep) };  // <6>
+  }
+```
+1. The default result gains `follow: null`, so every return path has the field and callers never see `undefined`.
+2. `...empty` (spread) copies every property of `empty` into the new object, `follow: null` included. A bare list of steps has nowhere to put a `follow` key, so it can only use the attribute.
+3. `!= null` catches both a missing key and an explicit null (see @sec-concepts). `String(...)` guards against a YAML value that isn't text, such as a number.
+4. Both object-form returns pass `follow` on.
+5. `follow: _f` takes the key out of `rest`, so the single-step object form doesn't mistake it for a style name. `_f` is never used; the leading underscore follows the existing `_t` convention for "deliberately ignored".
+6. The running example's compact string takes this path. Its five `|`-separated steps parse here, and `follow` comes from `...empty`, as `null`.
+:::
+
+### Choosing follow mode {#sec-tour-switch}
+
+`applyProgressive` sets up a block whose spec has more than one step. It now takes the selector and, when one is given, hands control to `followFragments` instead of adding fragments of its own.
+
+::: {.panel-tabset}
+#### Before
+```{.javascript .numberLines startFrom="388" changed="388" filename="_extensions/code-line-style/code-line-style.html:388-389@e794588"}
+  function applyProgressive(preEl, codeEl, steps, resolve) {  // <1>
+    const lines = getLineEls(codeEl);
+```
+1. Four parameters: the block's elements, its parsed steps and the style resolver.
+
+#### After
+```{.javascript .numberLines startFrom="389" changed="389" filename="_extensions/code-line-style/code-line-style.html:389-390"}
+  function applyProgressive(preEl, codeEl, steps, resolve, follow) {  // <1>
+    const lines = getLineEls(codeEl);
+```
+1. A fifth parameter, the selector or a falsy value. `process` is the only caller.
+:::
+
+::: {.panel-tabset}
+#### Before
+```{.javascript .numberLines startFrom="435" filename="_extensions/code-line-style/code-line-style.html:435-443@e794588"}
+    applyStep(0);
+
+    for (let i = 1; i < steps.length; i++) {  // <1>
+      const frag = document.createElement("span");
+      frag.className = "fragment cs-step";
+      frag.setAttribute("data-cs-step", String(i));
+      frag.style.display = "none";
+      preEl.appendChild(frag);
+    }
+```
+1. One hidden fragment per step after the first, always. These are what reveal.js queued ahead of the bullets (@sec-problem).
+
+#### After
+```{.javascript .numberLines startFrom="436" added="438-447" filename="_extensions/code-line-style/code-line-style.html:436-454"}
+    applyStep(0);  // <1>
+
+    // Follow mode: let other fragments on the slide drive the steps instead  // <2>
+    // of the block's own hidden fragments, so code steps can be in sync with
+    // e.g. bullets in another column.
+    const slide = follow ? preEl.closest("section") : null;  // <3>
+    if (slide) {  // <4>
+      followFragments(slide, follow, steps.length, applyStep);  // <4>
+      return;  // <4>
+    }  // <4>
+    if (follow) reportError("code-line-style-follow needs the block to be on a revealjs slide");  // <5>
+
+    for (let i = 1; i < steps.length; i++) {  // <6>
+      const frag = document.createElement("span");
+      frag.className = "fragment cs-step";
+      frag.setAttribute("data-cs-step", String(i));
+      frag.style.display = "none";
+      preEl.appendChild(frag);
+    }
+```
+1. Unchanged: step 0 is applied at once. For the running example that's the empty step, so no line is styled.
+2. Says why the branch exists, for readers of the extension's source.
+3. `closest("section")` walks up from the `<pre>` to the nearest ancestor `<section>`, which in revealjs is the slide. The ternary skips the walk when there's no selector. In the running example `slide` is the first content slide.
+4. The new branch: hand `applyStep`, a closure (@sec-concepts), to `followFragments` (@sec-tour-follow), then `return`, so the loop below never adds the block's own fragments. Without the early return each step would also need a key press of its own, with nothing visible changing.
+5. A selector but no enclosing slide is a mistake worth flagging. `reportError` always logs a console warning, and shows a red banner over the block when the page URL has `?cls-debug=1`. The block then falls back to its own fragments.
+6. Unchanged: without `follow`, blocks behave exactly as before.
+:::
+
+### Following the fragments {#sec-tour-follow}
+
+`followFragments` is the new behaviour. It checks the selector once, then registers listeners that recompute the step from the slide's current state whenever reveal.js shows, hides or arrives at something.
+
+::: {.panel-tabset}
+#### Before
+```{.javascript .numberLines startFrom="455" filename="_extensions/code-line-style/code-line-style.html:455-457@e794588"}
+  }  // <1>
+
+  // ---------------------------------------------------------------------------
+```
+1. The end of `applyProgressive`. The new function goes between it and the entry-point section.
+
+#### After
+```{.javascript .numberLines startFrom="468" added="468-501" filename="_extensions/code-line-style/code-line-style.html:468-501"}
+  // Show step N when N of the slide's fragments matching `selector` are  // <1>
+  // visible. Counting visible fragments, rather than reading the event's own
+  // fragment, keeps the step right when reveal shows or hides several at
+  // once (jumping to a slide, or coming back to it with everything shown).
+  function followFragments(slide, selector, stepCount, applyStep) {  // <2>
+    let targets;  // <3>
+    try {  // <3>
+      targets = slide.querySelectorAll(selector);  // <3>
+    } catch (e) {  // <3>
+      reportError("invalid code-line-style-follow selector: " + selector);  // <3>
+      return;  // <3>
+    }  // <3>
+    if (targets.length === 0) {  // <4>
+      reportError("code-line-style-follow matched no elements: " + selector);  // <4>
+    }  // <4>
+
+    const sync = () => {  // <5>
+      const n = Array.from(slide.querySelectorAll(selector))  // <5>
+        .filter((el) => el.classList.contains("visible")).length;  // <5>
+      applyStep(Math.min(n, stepCount - 1));  // <6>
+    };  // <5>
+
+    if (window.Reveal) {  // <7>
+      const onFragment = (e) => {  // <8>
+        if (e.fragment && slide.contains(e.fragment)) sync();  // <8>
+      };  // <8>
+      window.Reveal.on("fragmentshown", onFragment);  // <8>
+      window.Reveal.on("fragmenthidden", onFragment);  // <8>
+      window.Reveal.on("slidechanged", () => {  // <9>
+        if (window.Reveal.getCurrentSlide() === slide) sync();  // <9>
+      });  // <9>
+    }
+    sync();  // <10>
+  }
+```
+1. States the design rule and why it beats reading the event's own fragment. @sec-decisions has more.
+2. `applyStep` arrives as a parameter, so this function never touches the block's lines or styles itself. It only decides which step to show.
+3. `querySelectorAll` throws a `SyntaxError` for an invalid selector such as `li..fragment`. The extension reports problems through `reportError` instead of throwing, so one bad block doesn't stop the others. On this path no listener is registered and the block stays on step 0.
+4. A valid selector that matches nothing is almost always a mistake, such as `.incremental .fragment` (@sec-tour-markup). It's reported but not fatal: the listeners are still set up, and the block simply never leaves step 0.
+5. `sync` is the heart of follow mode: query the slide again, keep the matches that reveal.js has marked `visible`, and count them. It queries afresh each time because a `NodeList` is a snapshot (@sec-concepts). After the running example's first → press, `n` is 1.
+6. Step N for N visible fragments, clamped to the last step. So extra fragments leave the code on its final step instead of clearing it: `steps[n]` past the end would be `undefined`, and `applyStep` would clear the styling. In the running example `stepCount` is 5, and four bullets reach step 4 (`focus:5`).
+7. `process` only calls `applyProgressive` when `window.Reveal` exists, so this check is defensive: it keeps `followFragments` safe to call on its own.
+8. Re-sync when a fragment on this slide is shown or hidden. `slide.contains` (true for the slide itself and anything inside it) filters out events from other slides, because every follow block on the page hears every event.
+9. Re-sync on arriving at this slide. Going back from the next slide shows all its fragments at once, and the count picks that up whatever events reveal.js sent.
+10. Sync immediately, so the block starts in the right state even when the page loads with fragments already shown, for example from a URL that includes a fragment index *(inferred)*.
+:::
+
+That's the whole of the new behaviour. The README gains a "Following other fragments" section and a cheatsheet line. `index.qmd` gains the same cheatsheet line and an embedded frame for the new example deck. Both are documentation and aren't toured.
+
+## How the pieces fit together {#sec-fit}
+
+Follow mode adds no state of its own. The only state is which fragments reveal.js has marked `visible`, and the step is recomputed from it each time. The existing step machinery (`applyStep` and everything it calls) is untouched. Follow mode only decides *when* to call it and with which number.
+
+```{mermaid}
+%%| label: fig-follow-flow
+%%| fig-cap: "One key press on the running example's slide, in follow mode"
+sequenceDiagram
+  participant P as Presenter
+  participant R as reveal.js
+  participant F as followFragments
+  participant S as applyStep
+  P->>R: presses →
+  R->>R: adds class visible to the 2nd li
+  R->>F: fragmentshown (e.fragment = that li)
+  F->>F: on this slide? count li.fragment.visible = 2
+  F->>S: applyStep(min(2, 4))
+  S->>S: clear styles, apply focus to line 3
+```
+
+Several follow blocks can share a slide, each with its own selector, because each registers its own listeners and counts independently *(inferred)*. A block in follow mode and an ordinary progressive block on the same slide should also coexist *(inferred; neither case was tested)*: the ordinary one still adds its own fragments, and reveal.js orders those as before.
+
+## Decisions and alternatives {#sec-decisions}
+
+- **Drive the code from the other fragments, rather than give the code's fragments matching indices.** Three approaches were considered *(stated)*:
+  - this opt-in attribute in the extension;
+  - a separate script that gives the extension's hidden fragments `data-fragment-index` values matching the bullets;
+  - dropping the bullets and using the extension's margin labels instead.
+
+  The attribute was chosen. The separate script would depend on the order in which scripts run after reveal.js is ready *(inferred)*. Labels show only one note at a time, so the list never builds up *(code: every step clears the labels, `_extensions/code-line-style/code-line-style.html:375`)*.
+- **Count visible fragments instead of tracking events.** reveal.js can show or hide several fragments in one event. On a jump, or on returning to a slide, `e.fragment` is only the first of them *(inferred)*. Counting makes the result depend only on the current state, so it can't drift *(code: `_extensions/code-line-style/code-line-style.html:468-471`)*.
+- **No fragments of the block's own in follow mode** (`_extensions/code-line-style/code-line-style.html:444`). Otherwise each code step would also cost a key press with nothing new on screen *(inferred)*.
+- **A CSS selector, scoped to the slide.** A selector lets authors follow anything: list items, classed prose, images. Scoping to the slide's `<section>` means a generic selector such as `li.fragment` can't pick up fragments on other slides *(code)*.
+- **Clamp rather than error when fragments outnumber steps** (`_extensions/code-line-style/code-line-style.html:487`). The code stays on its last step, which suits a slide that adds a closing remark after the list *(inferred)*.
+- **The spec's `follow` key beats the attribute**, as `preset` does (@sec-tour-process) *(code)*.
+- **Ignored outside revealjs.** HTML output has no fragments to follow, so the existing static fallback (`code-line-style-static`) applies unchanged *(code: `_extensions/code-line-style/code-line-style.html:560-569`)*.
+
+## Verification {#sec-verification}
+
+The repo has no automated tests. What was run *(observed)*:
+
+- `examples/follow.qmd` was rendered with Quarto 1.11 in a scratch copy. The checkout's `examples/_extensions` symlink is a plain file on Windows (see @sec-limitations). The HTML had the expected attributes: two compact specs with `code-line-style-follow`, and the YAML slide's spec as JSON containing `"follow":"li.fragment"`.
+- That HTML was driven in headless Chrome, calling `Reveal.nextFragment()` and `Reveal.prevFragment()` and reading which lines had `cs-focus`:
+  - **Bullets slide**: no focus at first, then lines 2, 3, 4 and 5 as each bullet appeared, and back to line 4 on stepping back. No `cs-step` fragments were created.
+  - **Prose slide**: lines 2 and 4 with the two `.code-step` paragraphs. The third fragment, which has no `.code-step` class, left the focus on line 4.
+  - **YAML slide**: lines 2 and 3 with the two bullets, and back to line 2 on stepping back.
+  - **Returning** to the bullets slide from the next one restored line 5 with all four bullets shown.
+- Regression: `examples/annotations.qmd`, whose progressive block has no `follow`, still created its three `cs-step` fragments and moved through lines 2 to 5 and back as before.
+
+Not tested: HTML (non-revealjs) output with `follow` set, PDF export (print view), vertical slides, two follow blocks on one slide, the error paths in @sec-tour-follow, and the schema in an editor with Quarto Wizard.
+
+## Limitations and knock-on effects {#sec-limitations}
+
+- **Rendered pages aren't updated.** The repo commits rendered HTML for GitHub Pages *(commit `e794588`)*, but `examples/follow.html` doesn't exist yet and `index.html` predates the new frame. On this Windows checkout, `examples/_extensions` is a text file rather than a symlink, so rendering in place fails with "Could not find executable …\examples\code-line-style" *(observed)*. Render after enabling symlinks, or from a copy.
+- **`visible` is reveal.js's meaning of "shown".** A fragment with a style that hides it (such as `fade-out`) still gets `visible` when its turn comes, so it counts *(inferred)*.
+- **Print view**: reveal.js shows every fragment when printing. A follow block is then probably on its last step, like a block with its own fragments *(inferred; not tested)*.
+- **Version**: `_extension.yml` still says `0.1.0`. Decks that pin the fork can't yet tell this version from the original.
+- **A small inconsistency in the example deck**: the markdown shown on the first slide (`examples/follow.qmd:20`) omits `code-line-style-preset="emphasis"`, which the live block below it uses (`examples/follow.qmd:35`). The result looks the same, because `focus` comes from the default presets too.
+
+## Check your understanding {#sec-quiz}
+
+**1. The running example's spec is shortened to `|focus:2|focus:3`, but all four bullets stay. Which line is focused after the fourth bullet?**
+
+::: {.callout-note collapse="true" title="Answer"}
+Line 3. Four bullets are visible, but `Math.min(4, 3 - 1)` clamps the step to 2, the last one, which is `focus:3`. See annotation 6 in @sec-tour-follow.
+:::
+
+**2. An author writes `code-line-style-follow=".incremental .fragment"` for a Quarto incremental list. What does the audience see, and how would the author find out why?**
+
+::: {.callout-note collapse="true" title="Answer"}
+No line is ever highlighted. Quarto drops the `.incremental` wrapper, so the selector matches nothing, the count is always 0, and the block stays on its empty first step. `followFragments` reports "matched no elements" in the browser console, and as a banner over the block with `?cls-debug=1`. See @sec-tour-markup and @sec-tour-follow.
+:::
+
+**3. On the prose slide, the third fragment has no `.code-step` class. When it appears, does `sync` run, and what changes?**
+
+::: {.callout-note collapse="true" title="Answer"}
+`sync` runs, because the fragment is on the slide, but the count of visible `.code-step` elements is still 2. So step 2 (`focus:4`) is applied again and nothing changes. See @sec-tour-follow.
+:::
+
+## Worth remembering {#sec-remember}
+
+- Follow mode only chooses *which* step to show. Styling, transitions and labels still all go through `applyStep`. A new step feature therefore works in follow mode with no extra code.
+- Settings in a spec object override the separate attributes (`preset`, `follow`). Keep that rule for any new setting that has both forms.
+- Any new setting has three places to document: the code, `_schema.yml` (both the attribute and the YAML option), and the README cheatsheet.
+- The example decks double as the only tests. A new behaviour gets an example slide that shows it, so it can be checked by stepping through.
+
+## Useful elsewhere {#sec-useful-elsewhere}
+
+- **Gotcha: Quarto 1.11 drops the `::: {.incremental}` wrapper in revealjs.** The output is a plain `<ul>` with class `fragment` on each `<li>`, so CSS or scripts that target `.incremental` find nothing *(observed)*. Select `li.fragment`, or wrap the list in a div of your own with a class. See @sec-tour-markup.
+- **Gotcha: reveal.js fragments without an index play in page order, after indexed ones.** Fragments that a script injects into one column can't interleave with another column's fragments unless every one of them gets an explicit `data-fragment-index`. Quarto's own line-highlight steps have the same limit *(observed in Quarto 1.11's plugin source; the reveal.js ordering itself is inferred)*. See @sec-problem.
+- **Gotcha: Git for Windows checks out symlinks as text files unless symlinks are enabled.** `examples/_extensions` became a file containing `../_extensions`, and Quarto then couldn't find the filter *(observed)*. Enable Developer Mode and `git config core.symlinks true`, then check the file out again. See @sec-limitations.
+- **Pattern: recompute UI state from the DOM rather than applying per-event deltas.** Counting what is visible now is immune to batched, repeated or missed events. It costs one query per event, which is negligible for a slide. It fits any "show step N" widget that is driven by a library you don't control (@sec-tour-follow).
+- **Technique: test a reveal.js deck in headless Chrome without Puppeteer.** Start Chrome with `--headless=new --remote-debugging-port=<port>`. Get the page's WebSocket URL from `http://127.0.0.1:<port>/json` with Node's built-in `fetch`. Then send `Runtime.evaluate` calls over Node's built-in `WebSocket` (Node 24 here) that call `Reveal.nextFragment()` and read classes back *(observed)*. This produced the results in @sec-verification.
+
+## Scope and provenance {#sec-scope}
+
+- **Range**: uncommitted changes on `main` on top of `e794588`, made in one session. Snapshot: tree `99b75bc`, head `e794588`. No commits, and no pull request.
+- **Not toured**: `README.md` and `index.qmd` (documentation, summarised at the end of @sec-tour); `examples/follow.qmd:1-30` and `examples/follow.qmd:57-131` (the deck's front matter, the markdown shown on the first slide, and the prose and YAML slides, described in @sec-verification).
+- **Not from this session**: nothing. All changes in the working tree were made in this session.
+- The same behaviour was first written as an unreleased local patch in another project's vendored copy of the extension, then rewritten here. The version here adds the YAML `follow` key and the error reporting.
